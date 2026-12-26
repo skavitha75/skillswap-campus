@@ -6,6 +6,7 @@ import com.skillswap.campus.dto.user.UpdateProfileRequest;
 import com.skillswap.campus.dto.user.UserProfileResponse;
 import com.skillswap.campus.entity.Skill;
 import com.skillswap.campus.entity.User;
+import com.skillswap.campus.entity.enums.ProficiencyLevel;
 import com.skillswap.campus.entity.enums.ProjectStatus;
 import com.skillswap.campus.exception.BadRequestException;
 import com.skillswap.campus.exception.ResourceNotFoundException;
@@ -67,7 +68,7 @@ public class UserServiceImpl implements UserService {
             user.setBio(request.getBio());
         }
         if (request.getAvatarUrl() != null) {
-            user.setAvatarUrl(validateOptionalHttpUrl(request.getAvatarUrl(), "Avatar URL"));
+            user.setAvatarUrl(validateOptionalAvatarUrl(request.getAvatarUrl()));
         }
         if (request.getGithubUrl() != null) {
             user.setGithubUrl(validateOptionalHttpUrl(request.getGithubUrl(), "GitHub URL"));
@@ -77,6 +78,12 @@ public class UserServiceImpl implements UserService {
         }
         if (request.getPortfolioUrl() != null) {
             user.setPortfolioUrl(validateOptionalHttpUrl(request.getPortfolioUrl(), "Portfolio URL"));
+        }
+        if (request.getAvailability() != null && !request.getAvailability().isBlank()) {
+            user.setAvailability(request.getAvailability().trim());
+        }
+        if (request.getLocation() != null && !request.getLocation().isBlank()) {
+            user.setLocation(request.getLocation().trim());
         }
         if (request.getInterests() != null) {
             Set<String> normalized = request.getInterests().stream()
@@ -114,6 +121,30 @@ public class UserServiceImpl implements UserService {
                 .name(savedSkill.getName())
                 .category(savedSkill.getCategory())
                 .proficiencyLevel(savedSkill.getProficiencyLevel())
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public SkillDto updateSkillLevel(Long currentUserId, Long skillId, ProficiencyLevel proficiencyLevel) {
+        Skill skill = skillRepository.findById(skillId)
+                .orElseThrow(() -> new ResourceNotFoundException("Skill", "id", skillId));
+
+        if (!skill.getUser().getId().equals(currentUserId)) {
+            throw new BadRequestException("You can only update skills on your own profile");
+        }
+        if (proficiencyLevel == null) {
+            throw new BadRequestException("Proficiency level is required");
+        }
+
+        skill.setProficiencyLevel(proficiencyLevel);
+        Skill saved = skillRepository.save(skill);
+
+        return SkillDto.builder()
+                .id(saved.getId())
+                .name(saved.getName())
+                .category(saved.getCategory())
+                .proficiencyLevel(saved.getProficiencyLevel())
                 .build();
     }
 
@@ -170,6 +201,28 @@ public class UserServiceImpl implements UserService {
         }
         userRepository.save(user);
         return new HashSet<>(user.getInterests());
+    }
+
+    private String validateOptionalAvatarUrl(String rawUrl) {
+        String trimmed = rawUrl.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.startsWith("data:image/")) {
+            boolean allowedPrefix = trimmed.startsWith("data:image/jpeg;base64,")
+                    || trimmed.startsWith("data:image/jpg;base64,")
+                    || trimmed.startsWith("data:image/png;base64,")
+                    || trimmed.startsWith("data:image/webp;base64,")
+                    || trimmed.startsWith("data:image/gif;base64,");
+            if (!allowedPrefix) {
+                throw new BadRequestException("Uploaded avatar must be a PNG, JPG, WEBP, or GIF image");
+            }
+            if (trimmed.length() > 500_000) {
+                throw new BadRequestException("Uploaded avatar image is too large (max ~350 KB after compression)");
+            }
+            return trimmed;
+        }
+        return validateOptionalHttpUrl(trimmed, "Avatar URL");
     }
 
     private String validateOptionalHttpUrl(String rawUrl, String fieldName) {
@@ -233,6 +286,8 @@ public class UserServiceImpl implements UserService {
                 .githubUrl(user.getGithubUrl())
                 .linkedinUrl(user.getLinkedinUrl())
                 .portfolioUrl(user.getPortfolioUrl())
+                .availability(user.getAvailability() != null ? user.getAvailability() : "Available (15+ hrs/wk)")
+                .location(user.getLocation() != null ? user.getLocation() : "Campus")
                 .role(user.getRole())
                 .skills(skillDtos)
                 .interests(new HashSet<>(user.getInterests()))

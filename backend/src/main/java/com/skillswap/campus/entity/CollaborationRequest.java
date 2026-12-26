@@ -1,6 +1,7 @@
 package com.skillswap.campus.entity;
 
 import com.skillswap.campus.entity.enums.RequestStatus;
+import com.skillswap.campus.entity.enums.RequestType;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -38,6 +39,11 @@ public class CollaborationRequest {
     @Column(nullable = false, length = 30)
     @Builder.Default
     private RequestStatus status = RequestStatus.PENDING;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "request_type", length = 20)
+    @Builder.Default
+    private RequestType requestType = RequestType.JOIN;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

@@ -51,7 +51,7 @@ const CHART_DATA = {
 };
 
 export const DashboardPage: React.FC = () => {
-  const { currentUser, projects, tasks, requests, students, getSmartMatches, sendRequest } = useApp();
+  const { currentUser, projects, tasks, requests, students, notifications, getSmartMatches, sendRequest } = useApp();
   const navigate = useNavigate();
   const prefersReduced = useReducedMotion();
 
@@ -142,29 +142,17 @@ export const DashboardPage: React.FC = () => {
   const linePath = buildSmoothPath(points);
   const areaPath = `${linePath} L ${points[points.length - 1].x} ${baseLine} L ${points[0].x} ${baseLine} Z`;
 
-  const activityItems = [
-    {
-      name: 'Maya Chen',
-      action: 'Uploaded capstone dataset files',
-      time: '10m ago',
-      avatar: avatarMaya,
-      accent: 'from-violet-500 to-fuchsia-500',
-    },
-    {
-      name: 'Marcus Vance',
-      action: 'Reviewed mobile wireframe specs',
-      time: '25m ago',
-      avatar: avatarMarcus,
-      accent: 'from-blue-500 to-cyan-400',
-    },
-    {
-      name: 'Devin Thorne',
-      action: 'Completed load-cell calibration task',
-      time: '1h ago',
-      avatar: avatarDevin,
-      accent: 'from-indigo-500 to-violet-500',
-    },
-  ];
+  const activityItems = notifications.slice(0, 3).map((n, idx) => ({
+    name: n.title,
+    action: n.message,
+    time: n.createdAt,
+    avatar: [avatarMaya, avatarMarcus, avatarDevin][idx % 3],
+    accent: [
+      'from-violet-500 to-fuchsia-500',
+      'from-blue-500 to-cyan-400',
+      'from-indigo-500 to-violet-500',
+    ][idx % 3],
+  }));
 
   const firstName = currentUser.name.split(' ')[0] || 'Alex';
   const progressColors = [

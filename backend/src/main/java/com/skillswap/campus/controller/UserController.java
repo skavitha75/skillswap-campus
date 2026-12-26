@@ -61,6 +61,25 @@ public class UserController {
         return new ResponseEntity<>(ApiResponse.success("Skill added successfully", response), HttpStatus.CREATED);
     }
 
+    @PutMapping("/skills/{skillId}")
+    public ResponseEntity<ApiResponse<SkillDto>> updateSkillLevel(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @PathVariable Long skillId,
+            @RequestBody java.util.Map<String, String> body) {
+        String levelRaw = body.get("proficiencyLevel");
+        if (levelRaw == null || levelRaw.isBlank()) {
+            throw new com.skillswap.campus.exception.BadRequestException("proficiencyLevel is required");
+        }
+        com.skillswap.campus.entity.enums.ProficiencyLevel level;
+        try {
+            level = com.skillswap.campus.entity.enums.ProficiencyLevel.valueOf(levelRaw.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new com.skillswap.campus.exception.BadRequestException("Invalid proficiencyLevel: " + levelRaw);
+        }
+        SkillDto response = userService.updateSkillLevel(userPrincipal.getId(), skillId, level);
+        return ResponseEntity.ok(ApiResponse.success("Skill updated successfully", response));
+    }
+
     @DeleteMapping("/skills/{skillId}")
     public ResponseEntity<ApiResponse<Void>> removeSkill(
             @AuthenticationPrincipal UserPrincipal userPrincipal,

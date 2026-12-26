@@ -128,8 +128,9 @@ export function mapProjectStatusToBackend(status: ProjectStatus): BackendProject
 export function mapTaskStatusToFrontend(status: BackendTaskStatus): TaskStatus {
   switch (status) {
     case 'IN_PROGRESS':
-    case 'IN_REVIEW':
       return 'in_progress';
+    case 'IN_REVIEW':
+      return 'in_review';
     case 'COMPLETED':
       return 'done';
     default:
@@ -141,6 +142,8 @@ export function mapTaskStatusToBackend(status: TaskStatus): BackendTaskStatus {
   switch (status) {
     case 'in_progress':
       return 'IN_PROGRESS';
+    case 'in_review':
+      return 'IN_REVIEW';
     case 'done':
       return 'COMPLETED';
     default:
@@ -170,8 +173,8 @@ export function mapUserProfile(user: BackendUserProfile): StudentProfile {
     department: user.department || 'Computer Science',
     academicYear: normalizeAcademicYear(user.yearOfStudy),
     bio: user.bio || '',
-    location: 'Campus',
-    availability: 'Available (15+ hrs/wk)',
+    location: user.location || 'Campus',
+    availability: (user.availability as StudentProfile['availability']) || 'Available (15+ hrs/wk)',
     githubUrl: user.githubUrl,
     linkedinUrl: user.linkedinUrl,
     portfolioUrl: user.portfolioUrl,
@@ -228,22 +231,31 @@ export function mapProject(project: BackendProject): Project {
 
 export function mapCollabRequest(req: BackendCollabRequest): CollaborationRequest {
   const student = mapUserProfile(req.student);
+  const isInvite = req.requestType === 'INVITE';
+  const creatorId = req.projectCreatorId != null ? String(req.projectCreatorId) : '';
+  const creatorName = req.projectCreatorName || 'Project Lead';
+
   return {
     id: String(req.id),
-    type: 'join',
+    type: isInvite ? 'invite' : 'join',
     projectId: String(req.projectId),
     projectTitle: req.projectTitle,
-    senderId: student.id,
-    senderName: student.name,
+    senderId: isInvite ? creatorId : student.id,
+    senderName: isInvite ? creatorName : student.name,
     senderAvatar: student.avatar,
     senderDepartment: student.department,
     senderYear: student.academicYear,
     senderSkills: student.skills.map((s) => s.name),
-    receiverId: '',
-    receiverName: 'Project Lead',
+    receiverId: isInvite ? student.id : creatorId,
+    receiverName: isInvite ? student.name : creatorName,
     roleRequested: req.roleAppliedFor,
     message: req.message,
-    status: req.status === 'ACCEPTED' ? 'Accepted' : req.status === 'REJECTED' ? 'Rejected' : 'Pending',
+    status:
+      req.status === 'ACCEPTED'
+        ? 'Accepted'
+        : req.status === 'REJECTED'
+          ? 'Rejected'
+          : 'Pending',
     createdAt: req.createdAt,
   };
 }

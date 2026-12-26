@@ -1,20 +1,67 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Send, Hash, User } from 'lucide-react';
+import { Send, Hash, User, Plus, MessageSquarePlus } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Button } from '../../components/common/Button';
+import { Modal } from '../../components/common/Modal';
 import { AvatarWithFallback, EASE_OUT_EXPO } from '../../components/common/MotionPrimitives';
 
 export const ChatPage: React.FC = () => {
-  const { channels, messages, currentUser, sendMessage, students } = useApp();
+  const {
+    channels,
+    messages,
+    currentUser,
+    sendMessage,
+    students,
+    projects,
+    startDirectMessage,
+    openProjectChat,
+  } = useApp();
 
-  const [activeChannelId, setActiveChannelId] = useState<string>(channels[0]?.id || 'chan-1');
+  const [activeChannelId, setActiveChannelId] = useState<string>(channels[0]?.id || '');
   const [inputText, setInputText] = useState('');
+  const [isNewDmOpen, setIsNewDmOpen] = useState(false);
+  const [isOpeningChat, setIsOpeningChat] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (!activeChannelId && channels.length > 0) {
+      setActiveChannelId(channels[0].id);
+    }
+  }, [channels, activeChannelId]);
+
   const activeChannel = channels.find((c) => c.id === activeChannelId) || channels[0];
-  const channelMessages = messages[activeChannelId] || [];
+  const channelMessages = activeChannel ? messages[activeChannel.id] || [] : [];
+
+  const myProjectsWithoutChannel = projects.filter(
+    (p) =>
+      p.members.some((m) => m.studentId === currentUser.id) &&
+      !channels.some((c) => c.type === 'project' && c.projectId === p.id)
+  );
+
+  const dmCandidates = students.filter((s) => s.id !== currentUser.id);
+
+  const handleStartDm = async (recipientId: string) => {
+    setIsOpeningChat(true);
+    try {
+      const ch = await startDirectMessage(recipientId);
+      if (ch) setActiveChannelId(ch.id);
+      setIsNewDmOpen(false);
+    } finally {
+      setIsOpeningChat(false);
+    }
+  };
+
+  const handleOpenProjectChannel = async (projectId: string) => {
+    setIsOpeningChat(true);
+    try {
+      const ch = await openProjectChat(projectId);
+      if (ch) setActiveChannelId(ch.id);
+    } finally {
+      setIsOpeningChat(false);
+    }
+  };
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -43,13 +90,30 @@ export const ChatPage: React.FC = () => {
           { label: 'Workspace' },
           { label: 'Chat' },
         ]}
+        action={
+          <Button
+            size="sm"
+            icon={<MessageSquarePlus className="w-4 h-4" />}
+            onClick={() => setIsNewDmOpen(true)}
+          >
+            New Direct Message
+          </Button>
+        }
       />
 
       <div className="glass-surface-strong rounded-3xl overflow-hidden flex flex-col md:flex-row h-[calc(100vh-250px)] min-h-[500px]">
         {/* Channels Sidebar */}
         <div className="w-full md:w-72 border-b md:border-b-0 md:border-r border-white/[0.08] flex flex-col bg-white/[0.02]">
-          <div className="p-4 border-b border-white/[0.08]">
+          <div className="p-4 border-b border-white/[0.08] flex items-center justify-between">
             <h3 className="text-xs font-bold text-white font-display">Conversations</h3>
+            <button
+              type="button"
+              onClick={() => setIsNewDmOpen(true)}
+              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+              title="Start Direct Message"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-3 space-y-5">
@@ -75,6 +139,18 @@ export const ChatPage: React.FC = () => {
                       </button>
                     );
                   })}
+                {myProjectsWithoutChannel.map((p) => (
+                  <button
+                    key={`open-${p.id}`}
+                    type="button"
+                    disabled={isOpeningChat}
+                    onClick={() => handleOpenProjectChannel(p.id)}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-sky-300/90 hover:bg-sky-500/10 border border-dashed border-sky-400/25 transition-all text-left cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Open {p.title.split(':')[0]} chat</span>
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -197,6 +273,47 @@ export const ChatPage: React.FC = () => {
           </form>
         </div>
       </div>
+
+      {/* New Direct Message Modal */}
+      {isNewDmOpen && (
+        <Modal
+          isOpen={true}
+          onClose={() => setIsNewDmOpen(false)}
+          title="Start Direct Message"
+          description="Pick a student or mentor from campus to open a private conversation."
+        >
+          <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+            {dmCandidates.length === 0 ? (
+              <p className="text-xs text-slate-400 py-6 text-center">No other users found.</p>
+            ) : (
+              dmCandidates.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={isOpeningChat}
+                  onClick={() => handleStartDm(s.id)}
+                  className="w-full flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] hover:border-violet-400/35 transition-colors text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <AvatarWithFallback
+                      src={s.avatar}
+                      name={s.name}
+                      className="w-8 h-8 rounded-full ring-1 ring-white/20 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-white truncate">{s.name}</p>
+                      <p className="text-2xs text-slate-400 truncate">
+                        {s.department} · {s.academicYear}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-2xs font-semibold text-sky-300 shrink-0">Message</span>
+                </button>
+              ))
+            )}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

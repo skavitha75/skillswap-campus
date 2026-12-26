@@ -25,6 +25,8 @@ public class UserProfileResponse {
     private String githubUrl;
     private String linkedinUrl;
     private String portfolioUrl;
+    private String availability;
+    private String location;
     private Role role;
     private List<SkillDto> skills;
     private Set<String> interests;

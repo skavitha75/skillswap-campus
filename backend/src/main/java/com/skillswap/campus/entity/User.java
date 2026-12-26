@@ -43,7 +43,7 @@ public class User {
     @Column(columnDefinition = "TEXT")
     private String bio;
 
-    @Column(name = "avatar_url", length = 255)
+    @Column(name = "avatar_url", columnDefinition = "TEXT")
     private String avatarUrl;
 
     @Column(name = "github_url", length = 255)
@@ -54,6 +54,14 @@ public class User {
 
     @Column(name = "portfolio_url", length = 255)
     private String portfolioUrl;
+
+    @Column(name = "availability", length = 60)
+    @Builder.Default
+    private String availability = "Available (15+ hrs/wk)";
+
+    @Column(name = "location", length = 100)
+    @Builder.Default
+    private String location = "Campus";
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)

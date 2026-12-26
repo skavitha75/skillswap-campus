@@ -56,7 +56,17 @@ public class ChatServiceImpl implements ChatService {
             throw new ForbiddenException("Only project team members can access this project chat channel");
         }
 
-        ChatChannel channel = chatChannelRepository.findByProjectIdAndType(projectId, ChannelType.PROJECT)
+        return mapChannelToDto(syncAndSaveProjectChannel(project));
+    }
+
+    @Override
+    @Transactional
+    public void syncProjectChannel(Project project) {
+        syncAndSaveProjectChannel(project);
+    }
+
+    private ChatChannel syncAndSaveProjectChannel(Project project) {
+        ChatChannel channel = chatChannelRepository.findByProjectIdAndType(project.getId(), ChannelType.PROJECT)
                 .orElseGet(() -> {
                     String slug = "#" + project.getTitle().toLowerCase()
                             .replaceAll("[^a-z0-9]+", "-")
@@ -80,8 +90,7 @@ public class ChatServiceImpl implements ChatService {
                 participants.add(member.getUser());
             }
         }
-        ChatChannel saved = chatChannelRepository.save(channel);
-        return mapChannelToDto(saved);
+        return chatChannelRepository.save(channel);
     }
 
     @Override

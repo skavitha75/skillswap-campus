@@ -2,6 +2,7 @@ package com.skillswap.campus.controller;
 
 import com.skillswap.campus.dto.collaboration.CollabRequestDto;
 import com.skillswap.campus.dto.collaboration.CreateCollabRequest;
+import com.skillswap.campus.dto.collaboration.InviteStudentRequest;
 import com.skillswap.campus.dto.collaboration.RespondCollabRequest;
 import com.skillswap.campus.dto.common.ApiResponse;
 import com.skillswap.campus.security.UserPrincipal;
@@ -28,6 +29,14 @@ public class CollaborationController {
             @Valid @RequestBody CreateCollabRequest request) {
         CollabRequestDto response = collaborationService.sendRequest(userPrincipal.getId(), request);
         return new ResponseEntity<>(ApiResponse.success("Collaboration request sent successfully", response), HttpStatus.CREATED);
+    }
+
+    @PostMapping("/invite")
+    public ResponseEntity<ApiResponse<CollabRequestDto>> inviteStudent(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @Valid @RequestBody InviteStudentRequest request) {
+        CollabRequestDto response = collaborationService.inviteStudent(userPrincipal.getId(), request);
+        return new ResponseEntity<>(ApiResponse.success("Team invitation sent successfully", response), HttpStatus.CREATED);
     }
 
     @PutMapping("/{id}/respond")

@@ -24,5 +24,7 @@ public class UpdateProfileRequest {
     private String githubUrl;
     private String linkedinUrl;
     private String portfolioUrl;
+    private String availability;
+    private String location;
     private Set<String> interests;
 }

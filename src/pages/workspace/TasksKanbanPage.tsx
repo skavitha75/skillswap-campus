@@ -28,10 +28,15 @@ export const TasksKanbanPage: React.FC = () => {
   const [taskTitle, setTaskTitle] = useState('');
   const [taskDescription, setTaskDescription] = useState('');
   const [taskProject, setTaskProject] = useState(projects[0]?.id || '');
+  const [taskAssigneeId, setTaskAssigneeId] = useState(currentUser.id);
   const [taskPriority, setTaskPriority] = useState<TaskPriority>('Medium');
   const [taskDueDate, setTaskDueDate] = useState('Nov 10, 2026');
   const [taskTags, setTaskTags] = useState('Frontend, UI');
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  const selectedTaskProject =
+    projects.find((p) => p.id === (taskProject || projects[0]?.id)) || projects[0];
+  const projectMembers = selectedTaskProject?.members || [];
 
   const filteredTasks = tasks.filter((t) => {
     if (selectedProject !== 'All' && t.projectId !== selectedProject) return false;
@@ -42,18 +47,22 @@ export const TasksKanbanPage: React.FC = () => {
 
   const todoTasks = filteredTasks.filter((t) => t.status === 'todo');
   const inProgressTasks = filteredTasks.filter((t) => t.status === 'in_progress');
+  const inReviewTasks = filteredTasks.filter((t) => t.status === 'in_review');
   const doneTasks = filteredTasks.filter((t) => t.status === 'done');
 
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!taskTitle.trim()) return;
 
-    const proj = projects.find((p) => p.id === taskProject) || projects[0];
-    const assignee = proj?.members.find((m) => m.studentId === currentUser.id) || {
-      studentId: currentUser.id,
-      name: currentUser.name,
-      avatar: currentUser.avatar,
-    };
+    const proj = selectedTaskProject || projects[0];
+    if (!proj) return;
+
+    const assignee = proj.members.find((m) => m.studentId === taskAssigneeId) ||
+      proj.members.find((m) => m.studentId === currentUser.id) || {
+        studentId: currentUser.id,
+        name: currentUser.name,
+        avatar: currentUser.avatar,
+      };
 
     addTask({
       projectId: proj.id,
@@ -181,12 +190,25 @@ export const TasksKanbanPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        updateTaskStatus(task.id, status === 'done' ? 'in_progress' : 'todo')
+                        updateTaskStatus(
+                          task.id,
+                          status === 'done'
+                            ? 'in_review'
+                            : status === 'in_review'
+                              ? 'in_progress'
+                              : 'todo'
+                        )
                       }
                       className="inline-flex items-center gap-1 text-2xs text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                     >
                       <ArrowLeft className="w-3 h-3" />
-                      <span>{status === 'done' ? 'In Progress' : 'To Do'}</span>
+                      <span>
+                        {status === 'done'
+                          ? 'In Review'
+                          : status === 'in_review'
+                            ? 'In Progress'
+                            : 'To Do'}
+                      </span>
                     </button>
                   ) : (
                     <div />
@@ -196,11 +218,24 @@ export const TasksKanbanPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        updateTaskStatus(task.id, status === 'todo' ? 'in_progress' : 'done')
+                        updateTaskStatus(
+                          task.id,
+                          status === 'todo'
+                            ? 'in_progress'
+                            : status === 'in_progress'
+                              ? 'in_review'
+                              : 'done'
+                        )
                       }
                       className="inline-flex items-center gap-1 text-2xs font-semibold text-sky-300 hover:text-white px-2 py-1 rounded-lg hover:bg-sky-500/15 ml-auto cursor-pointer"
                     >
-                      <span>{status === 'todo' ? 'Start' : 'Complete'}</span>
+                      <span>
+                        {status === 'todo'
+                          ? 'Start'
+                          : status === 'in_progress'
+                            ? 'Review'
+                            : 'Complete'}
+                      </span>
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   ) : (
@@ -293,10 +328,11 @@ export const TasksKanbanPage: React.FC = () => {
       </div>
 
       {/* Kanban Columns */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
         {renderColumn('To Do', 'todo', todoTasks, 'bg-slate-400')}
         {renderColumn('In Progress', 'in_progress', inProgressTasks, 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.7)]')}
-        {renderColumn('Done', 'done', doneTasks, 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]')}
+        {renderColumn('In Review', 'in_review', inReviewTasks, 'bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.7)]')}
+        {renderColumn('Completed', 'done', doneTasks, 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]')}
       </div>
 
       <Modal
@@ -335,12 +371,16 @@ export const TasksKanbanPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">Target Project</label>
               <select
-                value={taskProject}
-                onChange={(e) => setTaskProject(e.target.value)}
+                value={taskProject || projects[0]?.id || ''}
+                onChange={(e) => {
+                  setTaskProject(e.target.value);
+                  const nextProj = projects.find((p) => p.id === e.target.value);
+                  setTaskAssigneeId(nextProj?.members[0]?.studentId || currentUser.id);
+                }}
                 className="w-full px-3.5 py-2.5 text-xs glass-input rounded-xl"
               >
                 {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
+                  <option key={p.id} value={p.id} className="bg-[#120d26]">
                     {p.title.split(':')[0]}
                   </option>
                 ))}
@@ -348,16 +388,39 @@ export const TasksKanbanPage: React.FC = () => {
             </div>
 
             <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">Assign To</label>
+              <select
+                value={taskAssigneeId}
+                onChange={(e) => setTaskAssigneeId(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-xs glass-input rounded-xl"
+              >
+                {projectMembers.length > 0 ? (
+                  projectMembers.map((m) => (
+                    <option key={m.studentId} value={m.studentId} className="bg-[#120d26]">
+                      {m.name} ({m.role})
+                    </option>
+                  ))
+                ) : (
+                  <option value={currentUser.id} className="bg-[#120d26]">
+                    {currentUser.name}
+                  </option>
+                )}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">Priority</label>
               <select
                 value={taskPriority}
                 onChange={(e) => setTaskPriority(e.target.value as TaskPriority)}
                 className="w-full px-3.5 py-2.5 text-xs glass-input rounded-xl"
               >
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-                <option value="Urgent">Urgent</option>
+                <option value="Low" className="bg-[#120d26]">Low</option>
+                <option value="Medium" className="bg-[#120d26]">Medium</option>
+                <option value="High" className="bg-[#120d26]">High</option>
+                <option value="Urgent" className="bg-[#120d26]">Urgent</option>
               </select>
             </div>
           </div>

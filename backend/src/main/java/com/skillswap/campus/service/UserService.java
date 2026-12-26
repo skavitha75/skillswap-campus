@@ -14,6 +14,7 @@ public interface UserService {
     UserProfileResponse getCurrentUserProfile(Long currentUserId);
     UserProfileResponse updateProfile(Long currentUserId, UpdateProfileRequest request);
     SkillDto addSkill(Long currentUserId, AddSkillRequest request);
+    SkillDto updateSkillLevel(Long currentUserId, Long skillId, com.skillswap.campus.entity.enums.ProficiencyLevel proficiencyLevel);
     void removeSkill(Long currentUserId, Long skillId);
     Set<String> getInterests(Long currentUserId);
     Set<String> addInterest(Long currentUserId, String interestName);

@@ -11,10 +11,12 @@ CREATE TABLE IF NOT EXISTS users (
     department VARCHAR(100),
     year_of_study VARCHAR(20),
     bio TEXT,
-    avatar_url VARCHAR(255),
+    avatar_url TEXT,
     github_url VARCHAR(255),
     linkedin_url VARCHAR(255),
     portfolio_url VARCHAR(255),
+    availability VARCHAR(60) DEFAULT 'Available (15+ hrs/wk)',
+    location VARCHAR(100) DEFAULT 'Campus',
     role VARCHAR(30) NOT NULL DEFAULT 'ROLE_STUDENT',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -90,6 +92,7 @@ CREATE TABLE IF NOT EXISTS collaboration_requests (
     role_applied_for VARCHAR(80) NOT NULL,
     message TEXT NOT NULL,
     status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+    request_type VARCHAR(20) NOT NULL DEFAULT 'JOIN',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     responded_at TIMESTAMP
 );

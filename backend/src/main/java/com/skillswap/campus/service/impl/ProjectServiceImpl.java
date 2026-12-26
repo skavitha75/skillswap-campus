@@ -18,6 +18,7 @@ import com.skillswap.campus.repository.ProjectRepository;
 import com.skillswap.campus.repository.TeamMemberRepository;
 import com.skillswap.campus.repository.TeamRepository;
 import com.skillswap.campus.repository.UserRepository;
+import com.skillswap.campus.service.ChatService;
 import com.skillswap.campus.service.ProjectService;
 import com.skillswap.campus.service.UserService;
 import jakarta.persistence.criteria.Predicate;
@@ -42,6 +43,7 @@ public class ProjectServiceImpl implements ProjectService {
     private final TeamRepository teamRepository;
     private final TeamMemberRepository teamMemberRepository;
     private final UserService userService;
+    private final ChatService chatService;
 
     @Override
     @Transactional
@@ -80,6 +82,9 @@ public class ProjectServiceImpl implements ProjectService {
         teamMemberRepository.save(leader);
 
         savedProject.setTeam(savedTeam);
+
+        // Automatically create and sync the project's group chat channel
+        chatService.syncProjectChannel(savedProject);
 
         return mapToProjectResponse(savedProject);
     }

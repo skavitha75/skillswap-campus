@@ -15,7 +15,7 @@ import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
 
 export const SettingsPage: React.FC = () => {
-  const { resetDemoData } = useApp();
+  const { resetDemoData, backendMode } = useApp();
 
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [matchNotifications, setMatchNotifications] = useState(true);
@@ -141,27 +141,29 @@ export const SettingsPage: React.FC = () => {
         </div>
       </form>
 
-      {/* Demo Reset Section */}
-      <div className="glass-surface border-rose-400/30 rounded-2xl p-5  space-y-3 mt-8">
-        <div className="flex items-center gap-2">
-          <RotateCcw className="w-4 h-4 text-rose-600" />
-          <h2 className="text-sm font-bold text-rose-900">Demo State Reset</h2>
-        </div>
-        <p className="text-xs text-slate-300 leading-relaxed">
-          Reset all mock datasets (tasks, chat messages, newly added projects, collaboration requests, and edited skills) back to the original demo values.
-        </p>
+      {/* Demo Reset Section (hidden when connected to live backend) */}
+      {!backendMode && (
+        <div className="glass-surface border-rose-400/30 rounded-2xl p-5  space-y-3 mt-8">
+          <div className="flex items-center gap-2">
+            <RotateCcw className="w-4 h-4 text-rose-600" />
+            <h2 className="text-sm font-bold text-rose-900">Demo State Reset</h2>
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Reset all mock datasets (tasks, chat messages, newly added projects, collaboration requests, and edited skills) back to the original demo values.
+          </p>
 
-        <div className="pt-2">
-          <Button
-            variant="danger"
-            size="sm"
-            icon={<RotateCcw className="w-3.5 h-3.5" />}
-            onClick={handleReset}
-          >
-            Reset All Demo Data
-          </Button>
+          <div className="pt-2">
+            <Button
+              variant="danger"
+              size="sm"
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={handleReset}
+            >
+              Reset All Demo Data
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

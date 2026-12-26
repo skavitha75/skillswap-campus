@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   User,
@@ -16,12 +16,54 @@ import {
   Save,
   Plus,
   X,
-  Sliders
+  Sliders,
+  Camera,
+  Upload,
+  AlertCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
+import { Modal } from '../../components/common/Modal';
+import avatarAlex from '../../assets/images/avatar_alex_student_1798007942150.jpg';
+import avatarMaya from '../../assets/images/avatar_maya_student_1798007942282.jpg';
+import avatarMarcus from '../../assets/images/avatar_marcus_student_1798007942170.jpg';
+import avatarElena from '../../assets/images/avatar_elena_student_1798007940316.jpg';
+import avatarDevin from '../../assets/images/avatar_devin_student_1798007941657.jpg';
+
+const PRESET_AVATARS = [
+  { id: 'alex', label: 'Alex', src: avatarAlex },
+  { id: 'maya', label: 'Maya', src: avatarMaya },
+  { id: 'marcus', label: 'Marcus', src: avatarMarcus },
+  { id: 'elena', label: 'Elena', src: avatarElena },
+  { id: 'devin', label: 'Devin', src: avatarDevin },
+];
+
+async function imageSrcToAvatarDataUrl(src: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Could not process image'));
+        return;
+      }
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => reject(new Error('Could not load selected image'));
+    img.src = src;
+  });
+}
 
 export const ProfilePage: React.FC = () => {
   const { currentUser, updateProfile, reviews } = useApp();
@@ -29,6 +71,89 @@ export const ProfilePage: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState(false);
   const [newInterest, setNewInterest] = useState('');
+
+  // Avatar / Photo picker state
+  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const [avatarPreview, setAvatarPreview] = useState<string>(currentUser.avatar);
+  const [avatarUrlInput, setAvatarUrlInput] = useState('');
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [processingAvatar, setProcessingAvatar] = useState(false);
+  const avatarFileRef = useRef<HTMLInputElement>(null);
+
+  const openAvatarModal = () => {
+    setAvatarPreview(currentUser.avatar);
+    setAvatarUrlInput('');
+    setAvatarError(null);
+    setIsAvatarModalOpen(true);
+  };
+
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarError(null);
+    if (!file.type.startsWith('image/')) {
+      setAvatarError('Please select a valid PNG, JPG, WEBP, or GIF image.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setAvatarError('Image is too large. Please pick an image under 8 MB.');
+      return;
+    }
+    setProcessingAvatar(true);
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const dataUrl = await imageSrcToAvatarDataUrl(String(reader.result));
+          setAvatarPreview(dataUrl);
+        } catch {
+          setAvatarError('Could not process the selected photo.');
+        } finally {
+          setProcessingAvatar(false);
+        }
+      };
+      reader.onerror = () => {
+        setAvatarError('Could not read the selected photo.');
+        setProcessingAvatar(false);
+      };
+      reader.readAsDataURL(file);
+    } catch {
+      setAvatarError('Could not process the selected photo.');
+      setProcessingAvatar(false);
+    }
+  };
+
+  const handleSelectPresetAvatar = async (src: string) => {
+    setAvatarError(null);
+    setProcessingAvatar(true);
+    try {
+      const dataUrl = await imageSrcToAvatarDataUrl(src);
+      setAvatarPreview(dataUrl);
+    } catch {
+      setAvatarPreview(src);
+    } finally {
+      setProcessingAvatar(false);
+    }
+  };
+
+  const handleApplyAvatarUrl = () => {
+    const trimmed = avatarUrlInput.trim();
+    if (!trimmed) return;
+    if (!/^https?:\/\//i.test(trimmed)) {
+      setAvatarError('Image URL must start with http:// or https://');
+      return;
+    }
+    setAvatarError(null);
+    setAvatarPreview(trimmed);
+  };
+
+  const handleSaveAvatar = () => {
+    if (!avatarPreview) return;
+    updateProfile({ avatar: avatarPreview });
+    setIsAvatarModalOpen(false);
+    setSaveFeedback(true);
+    setTimeout(() => setSaveFeedback(false), 2500);
+  };
 
   const [formData, setFormData] = useState({
     name: currentUser.name,
@@ -141,11 +266,29 @@ export const ProfilePage: React.FC = () => {
         {/* Left Column: Avatar & Academic Identity */}
         <div className="space-y-6">
           <div className="glass-surface rounded-2xl p-6 text-center">
-            <img
-              src={currentUser.avatar}
-              alt={currentUser.name}
-              className="w-24 h-24 rounded-full mx-auto object-cover border-2 border-violet-400/20 shadow-xs mb-3"
-            />
+            <div className="relative w-24 h-24 mx-auto mb-3 group">
+              <img
+                src={currentUser.avatar}
+                alt={currentUser.name}
+                className="w-24 h-24 rounded-full object-cover border-2 border-violet-400/35 shadow-[0_0_24px_-6px_rgba(139,92,246,0.65)]"
+              />
+              <button
+                type="button"
+                onClick={openAvatarModal}
+                aria-label="Change profile photo or avatar"
+                title="Change photo or avatar"
+                className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-gradient-to-br from-violet-600 to-sky-500 border-2 border-[#0d0822] flex items-center justify-center text-white shadow-lg hover:scale-105 transition-transform cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={openAvatarModal}
+              className="text-2xs font-semibold text-sky-300 hover:text-sky-200 transition-colors mb-2 cursor-pointer"
+            >
+              Change Photo / Avatar
+            </button>
             <h2 className="text-base font-bold text-white">{currentUser.name}</h2>
             <p className="text-xs text-slate-400 mt-0.5">{currentUser.department}</p>
 
@@ -502,6 +645,138 @@ export const ProfilePage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Photo & Avatar Picker Modal */}
+      {isAvatarModalOpen && (
+        <Modal
+          isOpen={true}
+          onClose={() => setIsAvatarModalOpen(false)}
+          title="Update Profile Photo or Avatar"
+          description="Upload a photo from your device, pick a campus avatar, or paste an image URL."
+        >
+          <div className="space-y-5">
+            {avatarError && (
+              <div className="p-3 bg-rose-500/15 border border-rose-400/30 text-rose-200 rounded-xl text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{avatarError}</span>
+              </div>
+            )}
+
+            {/* Live Preview */}
+            <div className="flex flex-col items-center gap-2">
+              <img
+                src={avatarPreview}
+                alt="Preview"
+                className="w-24 h-24 rounded-full object-cover border-2 border-violet-400/45 shadow-[0_0_24px_-6px_rgba(139,92,246,0.7)]"
+              />
+              <span className="text-2xs text-slate-400">
+                {processingAvatar ? 'Optimizing image...' : 'Live preview'}
+              </span>
+            </div>
+
+            {/* Option 1: Upload Photo */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-200">
+                Upload Photo
+              </label>
+              <input
+                ref={avatarFileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleAvatarFileChange}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                icon={<Upload className="w-3.5 h-3.5" />}
+                onClick={() => avatarFileRef.current?.click()}
+              >
+                Choose Photo from Device
+              </Button>
+            </div>
+
+            {/* Option 2: Choose Preset Avatar */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-200">
+                Or Pick a Student Avatar
+              </label>
+              <div className="grid grid-cols-5 gap-2.5">
+                {PRESET_AVATARS.map((item) => {
+                  const isSelected = avatarPreview === item.src;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelectPresetAvatar(item.src)}
+                      className={`group flex flex-col items-center gap-1 p-1.5 rounded-xl border transition-all cursor-pointer ${
+                        isSelected
+                          ? 'border-violet-400 bg-violet-500/20'
+                          : 'border-white/10 bg-white/[0.03] hover:border-violet-400/50 hover:bg-white/[0.07]'
+                      }`}
+                    >
+                      <img
+                        src={item.src}
+                        alt={item.label}
+                        className="w-11 h-11 rounded-full object-cover ring-1 ring-white/20"
+                      />
+                      <span className="text-2xs text-slate-300 group-hover:text-white">
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Option 3: Paste Image URL */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-200">
+                Or Paste Image URL
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="url"
+                  value={avatarUrlInput}
+                  onChange={(e) => setAvatarUrlInput(e.target.value)}
+                  placeholder="https://example.com/photo.jpg"
+                  className="flex-1 px-3 py-2 text-xs glass-input rounded-lg"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleApplyAvatarUrl}
+                >
+                  Preview
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-white/[0.08]">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsAvatarModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={processingAvatar}
+                onClick={handleSaveAvatar}
+                icon={<Save className="w-3.5 h-3.5" />}
+              >
+                Save Photo
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

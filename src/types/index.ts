@@ -88,7 +88,7 @@ export interface CollaborationRequest {
   createdAt: string;
 }
 
-export type TaskStatus = 'todo' | 'in_progress' | 'done';
+export type TaskStatus = 'todo' | 'in_progress' | 'in_review' | 'done';
 export type TaskPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
 
 export interface KanbanTask {

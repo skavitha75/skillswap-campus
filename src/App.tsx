@@ -64,6 +64,18 @@ const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return <>{children}</>;
 };
 
+// Role-based route guard (enforced in backend mode)
+const RoleRoute: React.FC<{
+  allowedRoles: Array<'ROLE_STUDENT' | 'ROLE_MENTOR' | 'ROLE_ADMIN'>;
+  children: React.ReactNode;
+}> = ({ allowedRoles, children }) => {
+  const { currentUser, backendMode } = useApp();
+  if (backendMode && (!currentUser.role || !allowedRoles.includes(currentUser.role))) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return <>{children}</>;
+};
+
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
@@ -124,8 +136,22 @@ export default function App() {
 
               {/* I. Settings & Dashboards */}
               <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/mentor" element={<MentorDashboardPage />} />
-              <Route path="/admin" element={<AdminDashboardPage />} />
+              <Route
+                path="/mentor"
+                element={
+                  <RoleRoute allowedRoles={['ROLE_MENTOR', 'ROLE_ADMIN']}>
+                    <MentorDashboardPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <RoleRoute allowedRoles={['ROLE_ADMIN']}>
+                    <AdminDashboardPage />
+                  </RoleRoute>
+                }
+              />
 
               {/* 404 Route */}
               <Route path="*" element={<NotFoundPage />} />

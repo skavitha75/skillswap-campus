@@ -114,6 +114,8 @@ interface AppContextType {
   
   // Chat
   sendMessage: (channelId: string, content: string) => void;
+  startDirectMessage: (recipientId: string) => Promise<ChatChannel | null>;
+  openProjectChat: (projectId: string) => Promise<ChatChannel | null>;
   
   // Files
   uploadFile: (file: Omit<SharedFile, 'id' | 'uploadedAt' | 'uploadedBy' | 'uploadedByName'>) => void;
@@ -419,7 +421,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       receivedRes.value.map(mapCollabRequest).forEach((req) => {
         if (!seenReqIds.has(req.id)) {
           seenReqIds.add(req.id);
-          mergedRequests.push({ ...req, receiverId: currentId });
+          mergedRequests.push({
+            ...req,
+            receiverId: req.receiverId || currentId,
+          });
         }
       });
     }
@@ -427,7 +432,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       sentRes.value.map(mapCollabRequest).forEach((req) => {
         if (!seenReqIds.has(req.id)) {
           seenReqIds.add(req.id);
-          mergedRequests.push(req);
+          mergedRequests.push({
+            ...req,
+            senderId: req.senderId || currentId,
+          });
         }
       });
     }
@@ -605,6 +613,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           githubUrl: updated.githubUrl,
           linkedinUrl: updated.linkedinUrl,
           portfolioUrl: updated.portfolioUrl,
+          availability: updated.availability,
+          location: updated.location,
           interests: updated.interests,
         })
         .then((saved) => setCurrentUser(mapUserProfile(saved)))
@@ -661,6 +671,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setStudents(list => list.map(s => s.id === prev.id ? next : s));
       return next;
     });
+    if (backendMode && getAuthToken() && /^\d+$/.test(skillId)) {
+      userService.updateSkillLevel(skillId, mapSkillLevelToBackend(level)).catch(() => {});
+    }
   };
 
   // Projects actions
@@ -825,8 +838,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setNotifications(prev => [notif, ...prev]);
 
     if (backendMode && getAuthToken() && /^\d+$/.test(data.projectId)) {
-      collaborationService
-        .apply(Number(data.projectId), data.roleRequested, data.message)
+      const apiCall =
+        (data.type || 'join') === 'invite' && /^\d+$/.test(data.receiverId)
+          ? collaborationService.invite(
+              Number(data.projectId),
+              Number(data.receiverId),
+              data.roleRequested,
+              data.message
+            )
+          : collaborationService.apply(
+              Number(data.projectId),
+              data.roleRequested,
+              data.message
+            );
+      apiCall
         .then(() => {
           syncFromBackend().catch(() => {});
         })
@@ -848,28 +873,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Update request status
     setRequests(prev => prev.map(r => r.id === requestId ? { ...r, status: 'Accepted' as const } : r));
 
-    // Add member to the project
-    const applicant = students.find(s => s.id === req.senderId) || {
-      id: req.senderId,
-      name: req.senderName,
-      avatar: req.senderAvatar,
-      department: req.senderDepartment,
+    // Determine who joins the project team (INVITE -> receiver accepts, JOIN -> sender joins)
+    const joiningStudentId = req.type === 'invite' ? req.receiverId : req.senderId;
+    const joiningStudent = students.find(s => s.id === joiningStudentId) || {
+      id: joiningStudentId,
+      name: req.type === 'invite' ? req.receiverName : req.senderName,
+      avatar: req.type === 'invite' ? currentUser.avatar : req.senderAvatar,
+      department: req.type === 'invite' ? currentUser.department : req.senderDepartment,
     };
 
     setProjects(prev => prev.map(p => {
       if (p.id === req.projectId) {
-        const alreadyMember = p.members.some(m => m.studentId === req.senderId);
+        const alreadyMember = p.members.some(m => m.studentId === joiningStudentId);
         if (alreadyMember) return p;
         return {
           ...p,
           members: [
             ...p.members,
             {
-              studentId: req.senderId,
-              name: req.senderName,
-              avatar: req.senderAvatar,
+              studentId: joiningStudent.id,
+              name: joiningStudent.name,
+              avatar: joiningStudent.avatar,
               role: req.roleRequested,
-              department: applicant.department || req.senderDepartment,
+              department: joiningStudent.department || req.senderDepartment,
               joinedAt: 'Today',
             }
           ],
@@ -1050,6 +1076,60 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const startDirectMessage = async (recipientId: string): Promise<ChatChannel | null> => {
+    if (!recipientId || recipientId === currentUser.id) return null;
+    if (backendMode && getAuthToken() && /^\d+$/.test(recipientId)) {
+      const ch = await chatService.getOrCreateDirectChannel(recipientId);
+      const mapped = mapChatChannel(ch);
+      setChannels((prev) =>
+        prev.some((c) => c.id === mapped.id) ? prev : [...prev, mapped]
+      );
+      const msgList = await chatService.getMessages(mapped.id);
+      setMessages((prev) => ({
+        ...prev,
+        [mapped.id]: msgList.map(mapChatMessage),
+      }));
+      return mapped;
+    }
+    const existing = channels.find(
+      (c) =>
+        c.type === 'direct' &&
+        c.participantIds.includes(currentUser.id) &&
+        c.participantIds.includes(recipientId)
+    );
+    if (existing) return existing;
+    const partner = students.find((s) => s.id === recipientId);
+    const created: ChatChannel = {
+      id: `dm-${currentUser.id}-${recipientId}-${Date.now()}`,
+      name: partner ? partner.name : 'Direct Message',
+      type: 'direct',
+      participantIds: [currentUser.id, recipientId],
+      lastMessage: '',
+      lastMessageTime: 'Just now',
+      unreadCount: 0,
+    };
+    setChannels((prev) => [...prev, created]);
+    return created;
+  };
+
+  const openProjectChat = async (projectId: string): Promise<ChatChannel | null> => {
+    if (!projectId) return null;
+    if (backendMode && getAuthToken() && /^\d+$/.test(projectId)) {
+      const ch = await chatService.getOrCreateProjectChannel(projectId);
+      const mapped = mapChatChannel(ch);
+      setChannels((prev) =>
+        prev.some((c) => c.id === mapped.id) ? prev : [...prev, mapped]
+      );
+      const msgList = await chatService.getMessages(mapped.id);
+      setMessages((prev) => ({
+        ...prev,
+        [mapped.id]: msgList.map(mapChatMessage),
+      }));
+      return mapped;
+    }
+    return channels.find((c) => c.type === 'project' && c.projectId === projectId) || null;
+  };
+
   // Files actions
   const uploadFile = (fileData: Omit<SharedFile, 'id' | 'uploadedAt' | 'uploadedBy' | 'uploadedByName'>) => {
     const newFile: SharedFile = {
@@ -1227,6 +1307,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateTaskStatus,
         deleteTask,
         sendMessage,
+        startDirectMessage,
+        openProjectChat,
         uploadFile,
         uploadRealFile,
         deleteFile,

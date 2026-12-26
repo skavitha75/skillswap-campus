@@ -72,6 +72,8 @@ export interface BackendUserProfile {
   githubUrl?: string;
   linkedinUrl?: string;
   portfolioUrl?: string;
+  availability?: string;
+  location?: string;
   role: BackendRole;
   skills: BackendSkillDto[];
   interests?: string[];
@@ -116,6 +118,9 @@ export interface BackendCollabRequest {
   roleAppliedFor: string;
   message: string;
   status: BackendRequestStatus;
+  requestType?: 'JOIN' | 'INVITE';
+  projectCreatorId?: number;
+  projectCreatorName?: string;
   createdAt: string;
   respondedAt?: string;
 }
@@ -397,6 +402,8 @@ export const userService = {
     githubUrl?: string;
     linkedinUrl?: string;
     portfolioUrl?: string;
+    availability?: string;
+    location?: string;
     interests?: string[];
   }) =>
     apiRequest<BackendUserProfile>('/users/profile', {
@@ -418,6 +425,12 @@ export const userService = {
     apiRequest<BackendSkillDto>('/users/skills', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+
+  updateSkillLevel: (skillId: number | string, proficiencyLevel: BackendProficiency) =>
+    apiRequest<BackendSkillDto>(`/users/skills/${skillId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ proficiencyLevel }),
     }),
 
   removeSkill: (skillId: number | string) =>
@@ -500,6 +513,12 @@ export const collaborationService = {
     apiRequest<BackendCollabRequest>('/collaborations/apply', {
       method: 'POST',
       body: JSON.stringify({ projectId, roleAppliedFor, message }),
+    }),
+
+  invite: (projectId: number, studentId: number, roleAppliedFor: string, message: string) =>
+    apiRequest<BackendCollabRequest>('/collaborations/invite', {
+      method: 'POST',
+      body: JSON.stringify({ projectId, studentId, roleAppliedFor, message }),
     }),
 
   respond: (requestId: number, accept: boolean) =>
